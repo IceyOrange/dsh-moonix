@@ -1,7 +1,3 @@
-# moonix
-
-Connect moonix to sync recordings, transcripts and summaries from the moonix App, view personal to-dos, and quickly revisit meeting highlights and key information.
-
 ## Revisit important meetings
 
 Find your meeting records, read summaries and transcripts, and bring the key points and conclusions together.
