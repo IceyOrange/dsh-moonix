@@ -5,11 +5,18 @@ import { BrowserOAuth } from './browser-oauth.js'
 const O = 'https://api.moonix.cn'
 function setup({ badMetadata = false, badToken = false, stored } = {}) {
   const calls = [], saved = [], opened = []
-  let record = stored, connectedAt = 0
+  let record = stored, connectedAt = 0, mutating = false
   const ctx = { credentials: {
     readRecord: async () => record,
-    modifyRecord: async (_k, fn) => { record = await fn(record); saved.push(record) },
-    set: async (key, value) => { saved.push({ key, value }) },
+    modifyRecord: async (_k, fn) => {
+      assert.equal(mutating, false, 'provider writers must not be nested')
+      mutating = true
+      try { const next = await fn(record); if (next !== undefined) record = next; saved.push(record); return record }
+      finally { mutating = false }
+    },
+    deleteRecord: async () => { record = undefined },
+    unset: async key => { saved.push({ key, removed: true }) },
+    set: async (key, value) => { assert.equal(mutating, false, 'set inside modifyRecord deadlocks the real host'); saved.push({ key, value }) },
   }, mcpManager: { restart: async () => { connectedAt = Date.now() + 1 }, list: () => [{ name: 'moonix', status: { state: 'connected', toolCount: 6, connectedAt } }] } }
   const request = async (url, options) => {
     calls.push({ url, options })
@@ -82,4 +89,197 @@ test('old connected tools cannot verify a newly stored grant', async () => {
   const h = setup({ stored: { kind: 'grant', payload: { issuer: O, resource: O + '/mcp', accessToken: 'stored-secret', expiresAt: Date.now() + 3600000 } } })
   h.ctx.mcpManager.list = () => [{ name: 'moonix', status: { state: 'connected', toolCount: 6, connectedAt: 1 } }]
   try { assert.equal((await h.auth.initialize()).verified, false) } finally { h.auth.dispose() }
+})
+
+const storedGrant = (expiresAt = Date.now() + 3600000) => ({ kind: 'grant', payload: {
+  issuer: O, resource: O + '/mcp', accessToken: 'stored-secret', refreshToken: 'stored-refresh', clientId: 'client', expiresAt,
+} })
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
+
+test('first launch and status never perform HTTP or open a browser', async () => {
+  const h = setup()
+  try {
+    assert.equal((await h.auth.initialize()).state, 'disconnected')
+    h.auth.status()
+    assert.equal(h.calls.length, 0)
+    assert.equal(h.opened.length, 0)
+  } finally { h.auth.dispose() }
+})
+
+test('parallel refreshes in two instances rotate only once under the provider lock', async () => {
+  const h = setup({ stored: storedGrant(Date.now() - 1) })
+  const original = h.ctx.credentials.modifyRecord
+  let lock = Promise.resolve()
+  h.ctx.credentials.modifyRecord = (...args) => {
+    const result = lock.then(() => original(...args)); lock = result.catch(() => {}); return result
+  }
+  const other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+  try {
+    await Promise.all([h.auth.initialize(), other.initialize(), h.auth.activate(), h.auth.activate()])
+    assert.equal(h.calls.filter(c => c.url.endsWith('/token')).length, 1)
+    assert.equal(other.status().verified, true)
+  } finally { h.auth.dispose(); other.dispose() }
+})
+
+test('temporary refresh failure keeps grant and retries automatically after network recovery', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const h = setup({ stored: storedGrant(Date.now() - 1) })
+  const request = h.auth.request
+  let offline = true
+  h.auth.request = (...args) => { if (offline) throw new Error('network secret-access'); return request(...args) }
+  try {
+    assert.equal((await h.auth.initialize()).state, 'network-error')
+    assert.ok(await h.ctx.credentials.readRecord())
+    assert.equal(h.opened.length, 0)
+    offline = false
+    t.mock.timers.tick(1000)
+    await h.auth.refreshing
+    assert.equal(h.auth.status().verified, true)
+  } finally { h.auth.dispose() }
+})
+
+for (const [status, code, expected] of [[400, 'invalid_grant', 'authorization-required'], [401, undefined, 'authorization-required'], [403, 'insufficient_scope', 'scope-error'], [503, undefined, 'network-error']]) {
+  test(`refresh HTTP ${status}/${code} returns safe ${expected} state without browser launch`, async () => {
+    const h = setup({ stored: storedGrant(Date.now() - 1) })
+    h.auth.request = async () => ({ ok: false, status, json: async () => ({ error: code, error_description: 'Bearer secret-access https://example.invalid/?code=private' }) })
+    try {
+      const result = await h.auth.initialize()
+      assert.equal(result.state, expected)
+      assert.doesNotMatch(JSON.stringify(result), /secret-access|private|example.invalid/)
+      assert.equal(h.opened.length, 0)
+      assert.equal(!!h.auth.refreshTimer, expected === 'network-error')
+    } finally { h.auth.dispose() }
+  })
+}
+
+test('disconnect clears both credentials and cannot resurrect a pending refresh', async () => {
+  const h = setup({ stored: storedGrant(Date.now() - 1) }), entered = deferred(), release = deferred()
+  const request = h.auth.request
+  h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+  try {
+    const init = h.auth.initialize()
+    await entered.promise
+    const signout = h.auth.disconnect()
+    release.resolve()
+    await Promise.all([init, signout])
+    assert.equal(await h.ctx.credentials.readRecord(), undefined)
+    assert.equal(h.auth.status().state, 'disconnected')
+    assert.equal(h.auth.grant, undefined)
+    assert.ok(h.saved.some(v => v?.removed && v.key === 'MOONIX_TOKEN'))
+    assert.ok(!h.saved.some(v => v?.value === 'secret-access'))
+  } finally { h.auth.dispose() }
+})
+
+test('disconnect cancels callback and switching starts a new authorization', async () => {
+  const h = setup()
+  try {
+    await h.auth.start()
+    const old = h.auth.attempt
+    await h.auth.disconnect()
+    const res = response()
+    await h.auth.callback(old, { method: 'GET', headers: { host: new URL(old.redirect).host }, url: '/moonix/oauth/callback?code=old&state=old' }, res)
+    assert.equal(res.status, 400)
+    assert.equal(h.auth.status().state, 'disconnected')
+    assert.equal((await h.auth.switchAccount()).state, 'waiting-browser')
+    assert.notEqual(h.auth.attempt, old)
+    assert.equal(h.opened.length, 2)
+  } finally { h.auth.dispose() }
+})
+
+test('disconnect reports credential deletion failure and switch does not launch authorization', async () => {
+  const h = setup({ stored: storedGrant() })
+  h.ctx.credentials.deleteRecord = async () => { throw new Error('private storage path') }
+  try {
+    assert.equal((await h.auth.switchAccount()).state, 'signout-failed')
+    assert.equal(h.opened.length, 0)
+    assert.doesNotMatch(JSON.stringify(h.auth.status()), /private/)
+  } finally { h.auth.dispose() }
+})
+
+test('MCP diagnostics select fixed messages and never expose raw errors', async () => {
+  const h = setup({ stored: storedGrant() })
+  try {
+    await h.auth.initialize()
+    for (const [lastError, expected] of [['HTTP 401 Bearer stored-secret', 'authorization-required'], ['403 secret-refresh', 'scope-error'], ['ENOTFOUND https://private/?token=secret-access', 'network-error']]) {
+      h.ctx.mcpManager.list = () => [{ name: 'moonix', status: { state: 'error', lastError } }]
+      const result = h.auth.status()
+      assert.equal(result.state, expected)
+      assert.equal(result.verified, false)
+      assert.doesNotMatch(JSON.stringify(result), /stored-secret|secret-refresh|secret-access|private/)
+    }
+    h.ctx.mcpManager.list = () => [{ name: 'moonix', status: { state: 'connected', toolCount: 0 } }]
+    assert.match(h.auth.status().failureReason, /no tools/)
+  } finally { h.auth.dispose() }
+})
+
+test('MCP restart failure after authorization preserves a valid grant for reconnect', async () => {
+  const h = setup()
+  h.ctx.mcpManager.restart = async () => { throw new Error('ECONNRESET secret-access') }
+  try {
+    await h.auth.start()
+    assert.equal((await callback(h.auth, h.auth.attempt.state)).status, 200)
+    assert.equal(h.auth.status().state, 'network-error')
+    assert.ok(await h.ctx.credentials.readRecord())
+    h.ctx.mcpManager.restart = async () => {}
+    await h.auth.start()
+    assert.equal(h.opened.length, 1)
+    assert.equal(h.auth.state, 'authorized-unverified')
+  } finally { h.auth.dispose() }
+})
+
+test('legacy reference publication reconciles a concurrent cross-instance signout', async () => {
+  const h = setup({ stored: storedGrant() })
+  const set = h.ctx.credentials.set
+  h.ctx.credentials.set = async (...args) => { await h.ctx.credentials.deleteRecord(); await set(...args) }
+  try {
+    assert.equal((await h.auth.initialize()).state, 'authorization-required')
+    assert.equal(h.auth.grant, undefined)
+    assert.ok(h.saved.at(-1).removed)
+  } finally { h.auth.dispose() }
+})
+
+test('dispose during a refresh prevents token publication and timer reactivation', async () => {
+  const h = setup({ stored: storedGrant(Date.now() - 1) }), entered = deferred(), release = deferred()
+  const request = h.auth.request
+  h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+  const init = h.auth.initialize()
+  await entered.promise
+  h.auth.dispose()
+  release.resolve()
+  await init
+  assert.ok(!h.saved.some(v => v?.key === 'MOONIX_TOKEN'))
+  assert.ok(await h.ctx.credentials.readRecord())
+  assert.equal(h.auth.refreshTimer, undefined)
+})
+
+test('signout during discovery suppresses late registration and browser opening', async () => {
+  const h = setup(), entered = deferred(), release = deferred()
+  const request = h.auth.request
+  h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+  try {
+    const start = h.auth.start()
+    await entered.promise
+    const signout = h.auth.disconnect()
+    release.resolve()
+    await Promise.all([start, signout])
+    assert.equal(h.auth.status().state, 'disconnected')
+    assert.equal(h.opened.length, 0)
+    assert.ok(!h.calls.some(c => c.url.endsWith('/register')))
+  } finally { h.auth.dispose() }
+})
+
+test('signout during callback token exchange cannot save the old account', async () => {
+  const h = setup(), entered = deferred(), release = deferred()
+  try {
+    await h.auth.start()
+    const request = h.auth.request
+    h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+    const response = callback(h.auth, h.auth.attempt.state)
+    await entered.promise
+    await h.auth.disconnect()
+    release.resolve()
+    assert.equal((await response).status, 400)
+    assert.equal(await h.ctx.credentials.readRecord(), undefined)
+    assert.equal(h.auth.status().state, 'disconnected')
+  } finally { release.resolve(); h.auth.dispose() }
 })

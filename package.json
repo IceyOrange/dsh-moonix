@@ -29,11 +29,12 @@
     "README.md",
     "DEVELOPMENT.md",
     "LICENSE",
-    "browser-oauth.js"
+    "browser-oauth.js",
+    "COMPATIBILITY.md"
   ],
   "engines": {
     "node": ">=24.9.0",
-    "dsh": ">=0.2.2-rc.5 <0.3.0"
+    "dsh": ">=0.2.2-rc.2 <0.3.0 || >=0.2.3-alpha.2 <=0.2.3-alpha.4"
   },
   "keywords": [
     "dsh-plugin",
@@ -62,7 +63,9 @@
   },
   "scripts": {
     "test": "node --test",
-    "prepublishOnly": "npm test"
+    "prepublishOnly": "npm test",
+    "test:package": "node scripts/check-package.mjs",
+    "test:host": "node scripts/check-host.mjs"
   },
   "dsh": {
     "bundle": {

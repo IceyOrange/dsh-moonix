@@ -117,7 +117,7 @@ test('actual default plugin registers browser tools and cleans up its OAuth owne
   h.ctx.tools = { register: definition => definitions.push(definition) }
   await apply(h.ctx)
   assert.equal(initialized, true)
-  assert.deepEqual(definitions.map(d => d.name), ['moonix_connect', 'moonix_connection_status'])
+  assert.deepEqual(definitions.map(d => d.name), ['moonix_connect', 'moonix_disconnect', 'moonix_switch_account', 'moonix_connection_status'])
   for (const definition of definitions) {
     assert.equal(definition.parameters.type, 'object')
     assert.deepEqual(definition.parameters.properties, {})
@@ -125,4 +125,17 @@ test('actual default plugin registers browser tools and cleans up its OAuth owne
   }
   cleanup[0]()
   assert.equal(disposed, true)
+})
+
+test('default plugin finishes loading while credential restoration remains pending', async t => {
+  const { apply } = await import('./index.js')
+  const { BrowserOAuth } = await import('./browser-oauth.js')
+  let finish
+  t.mock.method(BrowserOAuth.prototype, 'initialize', () => new Promise(resolve => { finish = resolve }))
+  const h = harness()
+  h.ctx.effect = () => {}
+  h.ctx.tools = { register() {} }
+  await apply(h.ctx)
+  assert.equal(typeof finish, 'function')
+  finish()
 })

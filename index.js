@@ -15,6 +15,9 @@ export async function apply(ctx) {
     execute,
   })
   ctx.tools.register(tool('moonix_connect', 'Start Moonix browser OAuth. Opens the real authorization page and returns a fallback authorization link. The user completes login and consent.', () => auth.start()))
+  ctx.tools.register(tool('moonix_disconnect', 'Sign out of Moonix on this host and delete the saved authorization. Does not revoke server consent or delete recordings.', () => auth.disconnect()))
+  ctx.tools.register(tool('moonix_switch_account', 'Sign out locally, then start a fresh browser authorization so the user can choose an account.', () => auth.switchAccount()))
   ctx.tools.register(tool('moonix_connection_status', 'Check Moonix OAuth and actual MCP tool-discovery status. Returns capabilities only after a live connection with discovered tools.', async () => auth.status()))
-  await auth.initialize()
+  // Loading the plugin must never wait for OAuth HTTP or MCP reconnection.
+  void auth.initialize()
 }
