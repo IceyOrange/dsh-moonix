@@ -26,7 +26,7 @@ test('brand text, product detail documents and official icon resolve for each en
     assert.equal(dictionary.meta.title, 'moonix')
     assert.ok(dictionary.meta.description.trim().length > 0)
     const detail = readFileSync(new URL(dictionary.meta.detail, import.meta.url), 'utf8')
-    assert.match(detail, /^# moonix\n/)
+    assert.match(detail, /^# moonix\r?\n/)
     assert.doesNotMatch(detail, /MOONIX_TOKEN|engines\.dsh|npm |ctx\.credentials|allow-version/)
     assert.match(detail, language === 'zh' ? /帮我总结本周在 moonix 记录的会议/ : /Summarize my meetings recorded in moonix this week/)
   }
