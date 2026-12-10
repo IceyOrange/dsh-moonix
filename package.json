@@ -62,7 +62,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "prepublishOnly": "npm test"
+    "prepublishOnly": "npm test",
+    "test:package": "node scripts/check-package.mjs"
   },
   "dsh": {
     "bundle": {
