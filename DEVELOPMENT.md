@@ -40,3 +40,28 @@ MCP tool discovery and a minimal read-only query, network loss/recovery, signout
 selection on each desktop platform in supported DSH versions. Also verify multi-process
 refresh with the actual credential provider. These checks require a real signed-in host;
 mocked tests and the CI matrix cannot establish them. No workflow publishes to npm.
+
+## Published-host integration matrix
+
+`npm run test:host -- 0.2.2-rc.2` (or one of the other six pinned versions in
+compatibility.json) installs exact published host components in isolation, packs and
+installs this plugin, and uses real Cordis, tool registry, system prompt, MCP manager/client,
+and file-backed credential services. The remote Moonix endpoint alone is replaced with
+a local MCP fixture; OAuth token exchange uses fixture responses. This exercises plugin
+load/reload, live protocol negotiation/tool listing/read, persistence, refresh coordination,
+signout and effect disposal. The newer system-prompt projection and tool registry services
+are mounted as required by that host version. CI runs all seven versions separately on Linux,
+in addition to the OS/Node matrix. `MOONIX_HOST_TEST_DIR` may reuse a prepared isolated host
+installation locally; version identities are asserted before executing the test.
+
+The host manifest range was broadened only after those component integrations passed.
+The exact 0.2.3 alpha clause admits the tested prereleases that npm semver excludes from
+an ordinary >=0.2.2-rc.2 range. Full desktop installer acceptance and live Moonix consent
+remain separate manual checks. See COMPATIBILITY.md and compatibility/host-releases.json
+for the older-tag audit: the manager service is absent before 0.2.2-rc.2, so this package
+cannot claim working default OAuth on those hosts.
+
+Harness 0.2.3-alpha.1 remains blocked: its published typert-protocol accesses
+Context.root, missing from the declared Cordis 4.1.0 npm artifact. The error is reproducible
+before mounting Moonix; a test with a newer Cordis does not validate the original pairing.
+Do not widen the engine range to include it without verifying the actual desktop bundle.

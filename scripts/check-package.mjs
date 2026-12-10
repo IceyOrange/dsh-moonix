@@ -13,7 +13,7 @@ try {
   const [pack] = JSON.parse(npm('pack', '--json', '--pack-destination', directory))
   const files = new Set(pack.files.map(file => file.path))
   const required = ['index.js', 'browser-oauth.js', 'register.js', 'token.js', 'oauth.js', 'package.json',
-    'cordis.patch.yml', 'icon.webp', 'locale/en.json', 'locale/zh.json', 'DETAIL.md', 'DETAIL.zh.md', 'LICENSE', 'README.md']
+    'COMPATIBILITY.md', 'cordis.patch.yml', 'icon.webp', 'locale/en.json', 'locale/zh.json', 'DETAIL.md', 'DETAIL.zh.md', 'LICENSE', 'README.md']
   for (const file of required) assert.ok(files.has(file), `Missing packaged file: ${file}`)
   for (const file of files) assert.doesNotMatch(file, /(?:\.test\.js$|^\.github\/|^scripts\/|\.env|\.tgz$)/)
   npm('install', '--prefix', directory, '--ignore-scripts', '--no-package-lock', '--offline', '--no-audit', '--no-fund', join(directory, pack.filename))
@@ -21,7 +21,7 @@ try {
   const installed = require('dsh-moonix/package.json')
   assert.equal(installed.name, 'dsh-moonix')
   assert.equal(installed.engines.node, '>=24.9.0')
-  assert.equal(installed.engines.dsh, '>=0.2.2-rc.5 <0.3.0')
+  assert.equal(installed.engines.dsh, '>=0.2.2-rc.2 <0.3.0 || >=0.2.3-alpha.2 <=0.2.3-alpha.4')
   for (const entry of ['dsh-moonix', 'dsh-moonix/token', 'dsh-moonix/oauth']) {
     const module = await import(pathToFileURL(require.resolve(entry)))
     assert.equal(typeof module.apply, 'function')

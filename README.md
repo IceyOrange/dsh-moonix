@@ -22,3 +22,7 @@
 moonix 插件以只读方式访问你的记录和待办，不会创建、修改或删除 moonix 中的内容。
 
 [English](DETAIL.md) · [官网](https://moonix.cn)
+
+## Harness 版本兼容性
+
+已通过官方宿主组件集成验证：`0.2.2-rc.2`～`rc.5`、`0.2.3-alpha.2`～`alpha.4`。更早版本缺少本插件依赖的 MCP 管理接口，需要升级。详见 [兼容性与验证范围](COMPATIBILITY.md)。

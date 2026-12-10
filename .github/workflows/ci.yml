@@ -19,3 +19,17 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: npm run test:package
+  host:
+    name: Harness ${{ matrix.host }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [0.2.2-rc.2, 0.2.2-rc.3, 0.2.2-rc.4, 0.2.2-rc.5, 0.2.3-alpha.2, 0.2.3-alpha.3, 0.2.3-alpha.4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+      - run: npm run test:host -- ${{ matrix.host }}
