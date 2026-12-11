@@ -96,14 +96,23 @@ const storedGrant = (expiresAt = Date.now() + 3600000) => ({ kind: 'grant', payl
 } })
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
 
-test('first launch and status never perform HTTP or open a browser', async () => {
+test('first load claims onboarding before opening and subsequent owners stay silent', async () => {
   const h = setup()
+  let other
   try {
-    assert.equal((await h.auth.initialize()).state, 'disconnected')
+    assert.equal((await h.auth.initialize()).state, 'waiting-browser')
+    const record = await h.ctx.credentials.readRecord()
+    assert.equal(record.payload.onboarding.state, 'attempted')
+    assert.doesNotMatch(JSON.stringify(record), /accessToken|refreshToken/)
+    const count = h.calls.length
     h.auth.status()
-    assert.equal(h.calls.length, 0)
-    assert.equal(h.opened.length, 0)
-  } finally { h.auth.dispose() }
+    await h.auth.initialize()
+    h.auth.dispose()
+    other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+    assert.equal((await other.initialize()).state, 'disconnected')
+    assert.equal(h.calls.length, count)
+    assert.equal(h.opened.length, 1)
+  } finally { h.auth.dispose(); other?.dispose() }
 })
 
 test('parallel refreshes in two instances rotate only once under the provider lock', async () => {
@@ -162,7 +171,7 @@ test('disconnect clears both credentials and cannot resurrect a pending refresh'
     const signout = h.auth.disconnect()
     release.resolve()
     await Promise.all([init, signout])
-    assert.equal(await h.ctx.credentials.readRecord(), undefined)
+    assert.equal((await h.ctx.credentials.readRecord()).payload.onboarding.state, 'signed-out')
     assert.equal(h.auth.status().state, 'disconnected')
     assert.equal(h.auth.grant, undefined)
     assert.ok(h.saved.some(v => v?.removed && v.key === 'MOONIX_TOKEN'))
@@ -186,9 +195,9 @@ test('disconnect cancels callback and switching starts a new authorization', asy
   } finally { h.auth.dispose() }
 })
 
-test('disconnect reports credential deletion failure and switch does not launch authorization', async () => {
+test('disconnect reports credential erasure failure and switch does not launch authorization', async () => {
   const h = setup({ stored: storedGrant() })
-  h.ctx.credentials.deleteRecord = async () => { throw new Error('private storage path') }
+  h.ctx.credentials.modifyRecord = async () => { throw new Error('private storage path') }
   try {
     assert.equal((await h.auth.switchAccount()).state, 'signout-failed')
     assert.equal(h.opened.length, 0)
@@ -279,7 +288,136 @@ test('signout during callback token exchange cannot save the old account', async
     await h.auth.disconnect()
     release.resolve()
     assert.equal((await response).status, 400)
-    assert.equal(await h.ctx.credentials.readRecord(), undefined)
+    assert.equal((await h.ctx.credentials.readRecord()).payload.onboarding.state, 'signed-out')
     assert.equal(h.auth.status().state, 'disconnected')
+  } finally { release.resolve(); h.auth.dispose() }
+})
+
+test('cancelling onboarding stays silent after restart and permits a conversation retry', async () => {
+  const h = setup()
+  let other
+  try {
+    await h.auth.initialize()
+    const a = h.auth.attempt, res = response()
+    await h.auth.callback(a, { method: 'GET', headers: { host: new URL(a.redirect).host }, url: `/moonix/oauth/callback?state=${a.state}&error=access_denied` }, res)
+    assert.equal(h.auth.status().state, 'authorization-cancelled')
+    h.auth.dispose()
+    other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+    await other.initialize()
+    assert.equal(h.opened.length, 1)
+    assert.equal((await other.start()).state, 'waiting-browser')
+    assert.equal(h.opened.length, 2)
+    assert.equal((await callback(other, other.attempt.state)).status, 200)
+    assert.equal(other.status().verified, true)
+  } finally { h.auth.dispose(); other?.dispose() }
+})
+
+test('concurrent first loads claim one automatic browser attempt', async () => {
+  const h = setup()
+  const modify = h.ctx.credentials.modifyRecord
+  let lock = Promise.resolve()
+  h.ctx.credentials.modifyRecord = (...args) => {
+    const result = lock.then(() => modify(...args)); lock = result.catch(() => {}); return result
+  }
+  const other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+  try {
+    await Promise.all([h.auth.initialize(), other.initialize()])
+    assert.equal(h.opened.length, 1)
+    assert.equal(h.calls.filter(c => c.url.endsWith('/register')).length, 1)
+  } finally { h.auth.dispose(); other.dispose() }
+})
+
+test('signout persists across owners, while an explicit account switch still works', async () => {
+  const h = setup({ stored: storedGrant() })
+  let other
+  try {
+    await h.auth.initialize()
+    await h.auth.disconnect()
+    const record = await h.ctx.credentials.readRecord()
+    assert.equal(record.payload.onboarding.state, 'signed-out')
+    assert.doesNotMatch(JSON.stringify(record), /stored-secret|stored-refresh|accessToken|refreshToken/)
+    other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+    await other.initialize()
+    assert.equal(other.status().signedOut, true)
+    assert.equal(h.opened.length, 0)
+    assert.equal((await other.switchAccount()).state, 'waiting-browser')
+    assert.equal(h.opened.length, 1)
+  } finally { h.auth.dispose(); other?.dispose() }
+})
+
+test('credential claim failure cannot open a browser or overwrite unknown records', async () => {
+  const h = setup(), other = setup({ stored: { kind: 'grant', payload: { future: true } } })
+  h.ctx.credentials.modifyRecord = async () => { throw new Error('private path') }
+  try {
+    assert.equal((await h.auth.initialize()).state, 'network-error')
+    assert.doesNotMatch(JSON.stringify(h.auth.status()), /private path/)
+    await other.auth.initialize()
+    assert.equal(h.opened.length + other.opened.length, 0)
+    assert.equal(h.calls.length + other.calls.length, 0)
+    assert.deepEqual((await other.ctx.credentials.readRecord()).payload, { future: true })
+  } finally { h.auth.dispose(); other.auth.dispose() }
+})
+
+test('cross-instance signout during automatic discovery suppresses registration and opening', async () => {
+  const h = setup(), entered = deferred(), release = deferred()
+  const request = h.auth.request
+  h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+  const other = new BrowserOAuth(h.ctx)
+  try {
+    const init = h.auth.initialize()
+    await entered.promise
+    await other.disconnect()
+    release.resolve()
+    await init
+    assert.equal(h.opened.length, 0)
+    assert.ok(!h.calls.some(c => c.url.endsWith('/register')))
+    assert.equal((await h.ctx.credentials.readRecord()).payload.onboarding.state, 'signed-out')
+  } finally { release.resolve(); h.auth.dispose(); other.dispose() }
+})
+
+test('cross-instance signout during automatic exchange cannot resurrect a grant', async () => {
+  const h = setup(), entered = deferred(), release = deferred(), other = new BrowserOAuth(h.ctx)
+  try {
+    await h.auth.initialize()
+    const request = h.auth.request
+    h.auth.request = async (...args) => { entered.resolve(); await release.promise; return request(...args) }
+    const result = callback(h.auth, h.auth.attempt.state)
+    await entered.promise
+    await other.disconnect()
+    release.resolve()
+    assert.equal((await result).status, 400)
+    assert.equal((await h.ctx.credentials.readRecord()).payload.onboarding.state, 'signed-out')
+    assert.equal(h.auth.grant, undefined)
+  } finally { release.resolve(); h.auth.dispose(); other.dispose() }
+})
+
+test('expired onboarding and browser failure never automatically retry after reload', async () => {
+  const h = setup()
+  let other
+  h.auth.lifetimeMs = 5
+  try {
+    await h.auth.initialize()
+    assert.equal(h.auth.status().browserOpened, false)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(h.auth.status().state, 'authorization-expired')
+    other = new BrowserOAuth(h.ctx, { request: h.auth.request, open: h.auth.open })
+    await other.initialize()
+    assert.equal(h.opened.length, 1)
+    assert.equal((await other.start()).state, 'waiting-browser')
+  } finally { h.auth.dispose(); other?.dispose() }
+})
+
+test('disposal during automatic discovery cannot access an inactive host or open a browser', async () => {
+  const h = setup(), entered = deferred(), release = deferred()
+  h.auth.discover = async () => { entered.resolve(); await release.promise }
+  try {
+    const init = h.auth.initialize()
+    await entered.promise
+    h.auth.dispose()
+    h.ctx.mcpManager.list = () => { throw new Error('inactive context') }
+    release.resolve()
+    assert.equal((await init).state, 'disposed')
+    assert.equal(h.opened.length, 0)
+    assert.equal((await h.ctx.credentials.readRecord()).payload.onboarding.state, 'attempted')
   } finally { release.resolve(); h.auth.dispose() }
 })

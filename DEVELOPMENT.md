@@ -1,6 +1,6 @@
 # Development
 
-Version 0.1.0-alpha.4 defaults to browser OAuth, including on DSH 0.2.2-rc.5. No manual App token is required by default. The plugin uses a local loopback callback, dynamically registered public client, PKCE S256 and state validation. It accepts only the Moonix issuer, expected resource, mcp scope and documented HTTPS OAuth endpoints. Tokens stay in the host credential store; the legacy MCP client consumes the stored access-token reference. Reauthorization and status tools return a real expiring authorization URL; token data and callback codes are never returned to the model.
+Version 0.1.0-alpha.5 defaults to browser OAuth, including on DSH 0.2.2-rc.5. No manual App token is required by default. The plugin uses a local loopback callback, dynamically registered public client, PKCE S256 and state validation. It accepts only the Moonix issuer, expected resource, mcp scope and documented HTTPS OAuth endpoints. Tokens stay in the host credential store; the legacy MCP client consumes the stored access-token reference. Reauthorization and status tools return a real expiring authorization URL; token data and callback codes are never returned to the model.
 
 The default entry uses stable MCP manager, tools, systemPrompt and credentials interfaces. The /token entry remains an explicit manual fallback; /oauth remains the newer native-account entry. These entries must not run simultaneously.
 
@@ -10,10 +10,11 @@ Run npm test and npm pack. Browser OAuth tests mock Moonix HTTP metadata, regist
 
 ## OAuth lifecycle and compatibility verification
 
-Startup restores saved authorization in the background. It never starts browser authorization;
+Startup restores saved authorization in the background, or durably claims one automatic browser
+onboarding when its credential record is absent. Subsequent loads stay silent;
 `moonix_connection_status` is also read-only. Use `moonix_connect` for explicit login or to
-retry a saved connection after a network failure. `moonix_disconnect` deletes the host's
-`moonix/oauth` record and managed `MOONIX_TOKEN` reference; `moonix_switch_account` does
+retry a saved connection after a network failure. `moonix_disconnect` atomically replaces the host's
+`moonix/oauth` grant with a secret-free signout marker and removes the managed `MOONIX_TOKEN` reference; `moonix_switch_account` does
 that first, then opens a new authorization attempt. The user still selects their account in
 the Moonix browser session: this plugin does not force logout of the website or revoke
 server-side consent. As documented by the host, unsetting a managed reference can reveal
@@ -48,7 +49,8 @@ compatibility.json) installs exact published host components in isolation, packs
 installs this plugin, and uses real Cordis, tool registry, system prompt, MCP manager/client,
 and file-backed credential services. The remote Moonix endpoint alone is replaced with
 a local MCP fixture; OAuth token exchange uses fixture responses. This exercises plugin
-load/reload, live protocol negotiation/tool listing/read, persistence, refresh coordination,
+load/reload, one-time onboarding and cancellation/retry, independent-process marker
+exclusion and persistence, live protocol negotiation/tool listing/read, persistence, refresh coordination,
 signout and effect disposal. The newer system-prompt projection and tool registry services
 are mounted as required by that host version. CI runs all seven versions separately on Linux,
 in addition to the OS/Node matrix. `MOONIX_HOST_TEST_DIR` may reuse a prepared isolated host

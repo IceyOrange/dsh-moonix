@@ -1,7 +1,9 @@
 // Execute against published Harness services. Only the remote Moonix server is a fixture.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { resolve, join, dirname } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -40,13 +42,35 @@ const server = createServer(async (req, res) => {
 })
 const originalFetch = globalThis.fetch
 let auth, pluginFiber
+const opened = []
+const oauthRequest = async url => ({ ok: true, json: async () =>
+  url.includes("oauth-protected-resource") ? { resource: "https://api.moonix.cn/mcp", authorization_servers: ["https://api.moonix.cn"] }
+    : url.includes("oauth-authorization-server") ? { issuer: "https://api.moonix.cn", authorization_endpoint: "https://api.moonix.cn/oauth/authorize", token_endpoint: "https://api.moonix.cn/oauth/token", registration_endpoint: "https://api.moonix.cn/oauth/register", code_challenge_methods_supported: ["S256"] }
+    : { client_id: "fixture-client", token_endpoint_auth_method: "none" },
+})
 const initialize = BrowserOAuth.prototype.initialize
-BrowserOAuth.prototype.initialize = function () { auth = this; return initialize.call(this) }
+BrowserOAuth.prototype.initialize = function () {
+  auth = this
+  this.request = oauthRequest
+  this.open = async url => { opened.push(url); return true }
+  return initialize.call(this)
+}
 const waitFor = async check => {
   const end = Date.now() + 10000
   while (!check()) { if (Date.now() > end) throw new Error(`Timed out: ${JSON.stringify(ctx.mcpManager.list())}`); await delay(20) }
 }
 try {
+  const processCheck = async action => {
+    const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./onboarding-process.mjs', import.meta.url)), hostDirectory, join(directory, 'shared.yaml'), action], { timeout: 15000 })
+    return JSON.parse(stdout.trim().split('\n').at(-1))
+  }
+  const concurrent = await Promise.all([processCheck('initialize'), processCheck('initialize')])
+  assert.equal(concurrent.reduce((n, result) => n + result.opened, 0), 1, 'Independent processes must open one browser')
+  assert.equal((await processCheck('initialize')).opened, 0, 'New process must respect persisted marker')
+  assert.equal((await processCheck('signout')).state, 'disconnected')
+  const signedOut = await processCheck('initialize')
+  assert.equal(signedOut.opened, 0)
+  assert.equal(signedOut.signedOut, true)
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const fixture = `http://127.0.0.1:${server.address().port}/mcp`
   globalThis.fetch = (input, options) => {
@@ -71,9 +95,26 @@ try {
   assert.ok(ctx.tools.get('moonix_connect'))
   assert.ok(ctx.tools.get('moonix_disconnect'))
   assert.ok(ctx.tools.get('moonix_switch_account'))
-  const statusTool = ctx.tools.get('moonix_connection_status')
-  assert.equal((await statusTool.execute({})).state, 'disconnected')
-  assert.equal(requests.length, 0, 'Startup must not send OAuth or MCP requests without credentials')
+  let statusTool = ctx.tools.get('moonix_connection_status')
+  await waitFor(() => auth.status().state === 'waiting-browser')
+  assert.equal(opened.length, 1)
+  assert.equal(requests.length, 0, 'Onboarding must not connect MCP without a grant')
+  assert.equal((await ctx.credentials.readRecord('moonix/oauth')).payload.onboarding.state, 'attempted')
+  const attempt = auth.attempt
+  const cancelled = await originalFetch(`${attempt.redirect}?state=${attempt.state}&error=access_denied`)
+  assert.equal(cancelled.status, 400)
+  assert.equal(auth.status().state, 'authorization-cancelled')
+  await pluginFiber.dispose()
+  pluginFiber = ctx.plugin(plugin)
+  await pluginFiber.await()
+  await auth.initialize()
+  assert.equal(auth.status().state, 'disconnected')
+  assert.equal(opened.length, 1, 'Reload after cancellation must be silent')
+  statusTool = ctx.tools.get('moonix_connection_status')
+  // The first relevant conversation invokes the registered connection tool.
+  assert.equal((await ctx.tools.get('moonix_connect').execute({})).state, 'waiting-browser')
+  assert.equal(opened.length, 2)
+  auth.stopAttempt()
 
   BrowserOAuth.prototype.initialize = initialize
   assert.ok(auth, 'Default plugin must initialize its OAuth owner')
@@ -114,13 +155,20 @@ try {
     await waitFor(() => ctx.mcpManager.list().some(row => row.status.state === 'connected'))
     assert.equal((await ctx.credentials.resolve('MOONIX_TOKEN')).value, 'rotated-access')
     assert.equal((await ctx.tools.get('moonix_disconnect').execute({})).state, 'disconnected')
-    assert.equal(await ctx.credentials.readRecord('moonix/oauth'), undefined)
+    assert.equal((await ctx.credentials.readRecord('moonix/oauth')).payload.onboarding.state, 'signed-out')
     assert.equal(await ctx.credentials.resolve('MOONIX_TOKEN'), undefined)
     await waitFor(() => !ctx.tools.get('mcp__moonix__read_fixture'))
   } finally { other.dispose() }
   await pluginFiber.dispose()
+  BrowserOAuth.prototype.initialize = function () { auth = this; return initialize.call(this) }
+  pluginFiber = ctx.plugin(plugin)
+  await pluginFiber.await()
+  await auth.initialize()
+  assert.equal(auth.status().signedOut, true)
+  assert.equal(opened.length, 2, 'Signout must survive plugin reload')
+  await pluginFiber.dispose()
   assert.equal(ctx.tools.get('moonix_connect'), undefined)
-  console.log(`Harness ${version}: published services loaded the packed plugin; startup, MCP discovery/read, refresh coordination, signout and disposal passed.`)
+  console.log(`Harness ${version}: published services loaded the packed plugin; one-time onboarding, cancellation/reload/retry, MCP discovery/read, refresh coordination, durable signout and disposal passed.`)
 } finally {
   BrowserOAuth.prototype.initialize = initialize
   auth?.dispose()
