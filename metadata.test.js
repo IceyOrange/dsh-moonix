@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url)
 const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 test('metadata resources occupy an actual locale directory containing only language filenames', () => {
-  for (const specifier of ['dsh-moonix', 'dsh-moonix/token', 'dsh-moonix/oauth']) {
+  for (const specifier of ['@moonix/dsh-moonix', '@moonix/dsh-moonix/token', '@moonix/dsh-moonix/oauth']) {
     const english = require.resolve(`${specifier}/locale/en.json`)
     const directory = dirname(english)
     assert.equal(directory, resolve('locale'))
@@ -22,7 +22,7 @@ test('metadata resources occupy an actual locale directory containing only langu
 
 test('brand text, product detail documents and official icon resolve for each entry', () => {
   for (const language of ['en', 'zh']) {
-    const dictionary = JSON.parse(readFileSync(require.resolve(`dsh-moonix/locale/${language}.json`), 'utf8'))
+    const dictionary = JSON.parse(readFileSync(require.resolve(`@moonix/dsh-moonix/locale/${language}.json`), 'utf8'))
     assert.equal(dictionary.meta.title, 'moonix')
     assert.ok(dictionary.meta.description.trim().length > 0)
     const detail = readFileSync(new URL(dictionary.meta.detail, import.meta.url), 'utf8')
@@ -35,7 +35,7 @@ test('brand text, product detail documents and official icon resolve for each en
   const bytes = readFileSync(icon)
   assert.equal(bytes.subarray(0, 4).toString(), 'RIFF')
   assert.equal(bytes.subarray(8, 12).toString(), 'WEBP')
-  for (const specifier of ['dsh-moonix', 'dsh-moonix/token', 'dsh-moonix/oauth']) {
+  for (const specifier of ['@moonix/dsh-moonix', '@moonix/dsh-moonix/token', '@moonix/dsh-moonix/oauth']) {
     assert.equal(realpathSync(require.resolve(`${specifier}/icon`)), icon)
   }
 })

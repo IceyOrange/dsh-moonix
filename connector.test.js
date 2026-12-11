@@ -85,7 +85,7 @@ test('OAuth opt-in on a newer host preserves account UI and keeps tokens out of 
   const entry = h.entries.get('moonix')
   assert.deepEqual(entry.oauth, { credentialKey: 'mcp-client/moonix', scope: 'mcp' })
   assert.equal(entry.headers, undefined)
-  assert.equal(h.accounts[0].packageName, 'dsh-moonix')
+  assert.equal(h.accounts[0].packageName, '@moonix/dsh-moonix')
   h.disposers[0]()
   assert.equal(h.accounts.length, 0)
 })

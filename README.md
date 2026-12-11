@@ -15,6 +15,12 @@
 - 帮我总结本周在 moonix 记录的会议，列出关键结论。
 - 查看 moonix 中我还没完成的待办，按优先级整理。
 
+## 安装插件
+
+npm 包发布后，在 DeepSeek Harness 的插件管理页面添加 `@moonix/dsh-moonix@alpha`，选择 npm 仓库即可安装。正式版设为 `latest` 后可直接输入 `@moonix/dsh-moonix`。通过 npm 安装不需要额外安装 Git；仍需满足下方宿主版本要求。
+
+如果已从 GitHub 安装旧包 `dsh-moonix`，请先移除旧插件，再安装组织包，避免两个入口重复注册 `moonix` MCP 服务。
+
 ## 开始使用
 
 连接你的 moonix 账号后即可使用。首次使用时会打开浏览器授权页，请按页面提示完成登录和授权。若浏览器未自动打开，请使用 DeepSeek 提供的授权链接；授权后返回对话，确认连接并了解可用功能。

@@ -33,7 +33,7 @@ try {
   for (const [name, expected] of Object.entries(contract.frameworks[version])) {
     assert.equal(require(`${name}/package.json`).version, expected)
   }
-  const manifest = require('dsh-moonix/package.json')
+  const manifest = require('@moonix/dsh-moonix/package.json')
   assert.equal(manifest.engines.dsh, contract.hostRange)
   assert.ok(semver.satisfies(version, manifest.engines.dsh), `Host ${version} is refused by engines.dsh`)
   for (const unsupported of ['0.2.1-rc.5', '0.2.2-rc.1', '0.2.3-alpha.1', '0.2.3-alpha.5', '0.3.0']) {

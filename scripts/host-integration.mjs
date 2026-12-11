@@ -19,8 +19,8 @@ const { default: SystemPrompt } = await load('@deepseek-ai/dsh-system-prompt')
 for (const name of ['mcp-manager', 'mcp-client', 'credentials-local', 'credentials', 'tools', 'system-prompt']) {
   assert.equal(require(`@deepseek-ai/dsh-${name}/package.json`).version, version)
 }
-const plugin = await load('dsh-moonix')
-const { BrowserOAuth } = await import(pathToFileURL(join(dirname(require.resolve('dsh-moonix')), 'browser-oauth.js')))
+const plugin = await load('@moonix/dsh-moonix')
+const { BrowserOAuth } = await import(pathToFileURL(join(dirname(require.resolve('@moonix/dsh-moonix')), 'browser-oauth.js')))
 const directory = await mkdtemp(join(tmpdir(), 'moonix-integration-'))
 const ctx = new Context()
 const requests = []
