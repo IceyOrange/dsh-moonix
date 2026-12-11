@@ -24,6 +24,8 @@ try {
   assert.match(patch, /id: moonix\b/)
   assert.match(patch, /name: ['"]@moonix\/dsh-moonix['"]/)
   assert.equal(installed.publishConfig.access, 'public')
+  assert.equal(installed.publishConfig.tag, 'latest')
+  assert.match(installed.version, /^\d+\.\d+\.\d+$/, 'The latest channel must package a stable version')
   assert.equal(installed.publishConfig.registry, 'https://registry.npmjs.org/')
   assert.equal(installed.engines.node, '>=24.9.0')
   assert.equal(installed.engines.dsh, '>=0.2.2-rc.2 <0.3.0 || >=0.2.3-alpha.2 <=0.2.3-alpha.4')
