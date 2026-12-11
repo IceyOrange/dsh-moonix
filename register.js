@@ -71,7 +71,7 @@ export function registerMoonix(ctx, authentication) {
     ctx.inject(['mcpAccounts'], (scope) => {
       scope.effect(() => scope.mcpAccounts.register({
         server: SERVER,
-        packageName: 'dsh-moonix',
+        packageName: '@moonix/dsh-moonix',
         copy: COPY,
       }), 'moonix: Plugins page account')
     })

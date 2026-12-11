@@ -65,3 +65,7 @@ Harness 0.2.3-alpha.1 remains blocked: its published typert-protocol accesses
 Context.root, missing from the declared Cordis 4.1.0 npm artifact. The error is reproducible
 before mounting Moonix; a test with a newer Cordis does not validate the original pairing.
 Do not widen the engine range to include it without verifying the actual desktop bundle.
+
+## Publish to npm
+
+The public package is `@moonix/dsh-moonix`. The internal plugin ID, MCP server name and credential keys remain unchanged. Use Node.js 24.9.0 or newer and an npm account with publishing access to the `moonix` organization. Before publishing, run `npm test`, `npm run test:package`, `npm run test:host` and `npm pack --dry-run`. Check whether the version already exists with `npm view @moonix/dsh-moonix versions --json --registry=https://registry.npmjs.org/` (E404 is expected for an unpublished package). Publish with `npm publish --access public --tag alpha` and complete npm authentication. Verify with `npm view @moonix/dsh-moonix@alpha version`. Test installation in a clean Harness profile before promoting a version to `latest`.
