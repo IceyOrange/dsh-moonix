@@ -17,7 +17,7 @@
 
 ## 安装插件
 
-npm 包发布后，在 DeepSeek Harness 的插件管理页面添加 `@moonix/dsh-moonix@alpha`，选择 npm 仓库即可安装。正式版设为 `latest` 后可直接输入 `@moonix/dsh-moonix`。通过 npm 安装不需要额外安装 Git；仍需满足下方宿主版本要求。
+正式版 `0.1.0` 发布到 npm 后，在 DeepSeek Harness 的插件管理页面添加 `@moonix/dsh-moonix`，选择 npm 仓库即可安装；也可输入 `@moonix/dsh-moonix@0.1.0` 固定版本。通过 npm 安装不需要额外安装 Git；仍需满足下方宿主版本要求。
 
 如果已从 GitHub 安装旧包 `dsh-moonix`，请先移除旧插件，再安装组织包，避免两个入口重复注册 `moonix` MCP 服务。
 
