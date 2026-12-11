@@ -6,6 +6,9 @@ const ORIGIN = 'https://api.moonix.cn'
 const RESOURCE = `${ORIGIN}/mcp`
 const KEY = 'moonix/oauth'
 const REF = 'MOONIX_TOKEN'
+// A grant-shaped, secret-free record is supported by every pinned credential provider.
+const marker = (state, claim = nonce()) => ({ kind: 'grant', payload: { onboarding: { version: 1, state, claim } } })
+const ownsClaim = (record, claim) => record?.payload?.onboarding?.claim === claim
 const validGrant = record => record?.kind === 'grant' && record.payload?.issuer === ORIGIN
   && record.payload?.resource === RESOURCE && typeof record.payload.accessToken === 'string' && !!record.payload.accessToken
 const due = grant => grant.expiresAt && grant.expiresAt <= Date.now() + 30000
@@ -45,14 +48,41 @@ export class BrowserOAuth {
     this.operations = result.catch(() => {})
     return result
   }
-  async initialize() {
+  initialize() {
+    // Repeated initialization in one owner must not cancel its pending onboarding.
+    return this.initializing ||= this.restore()
+  }
+  async restore() {
     const generation = this.generation
     try {
-      const record = await this.ctx.credentials.readRecord(KEY)
+      let record, claim
+      // The provider re-reads disk under its cross-process lock. Claim before any
+      // network/browser work: crashes, cancellation and reload never prompt again.
+      await this.ctx.credentials.modifyRecord(KEY, async current => {
+        this.checkGeneration(generation)
+        record = current
+        if (current !== undefined) return undefined
+        claim = nonce()
+        return marker('attempted', claim)
+      })
       this.checkGeneration(generation)
       if (validGrant(record)) { this.grant = record.payload; await this.activate() }
+      else if (claim) await this.start(claim)
+      else this.signedOut = record?.payload?.onboarding?.state === 'signed-out'
     } catch (error) { if (!this.disposed) this.recover(error) }
     return this.status()
+  }
+  async checkOnboarding(claim, generation) {
+    this.checkGeneration(generation)
+    if (!claim) return
+    await this.ctx.credentials.modifyRecord(KEY, async current => {
+      this.checkGeneration(generation)
+      if (!ownsClaim(current, claim)) {
+        const error = new Error('Onboarding superseded'); error.cancelled = true; throw error
+      }
+      return undefined
+    })
+    this.checkGeneration(generation)
   }
   recover(error) {
     clearTimeout(this.refreshTimer)
@@ -66,7 +96,7 @@ export class BrowserOAuth {
       this.refreshTimer.unref?.()
     }
   }
-  async start() {
+  async start(onboardingClaim) {
     if (this.disposed) throw new Error('Moonix plugin is disposed')
     if (this.signingOut) await this.signingOut
     if (this.state === 'signout-failed') return this.status()
@@ -76,9 +106,10 @@ export class BrowserOAuth {
     }
     if (this.starting) return this.starting
     if (this.attempt) return this.status()
+    this.signedOut = false
     clearTimeout(this.refreshTimer)
     const generation = this.generation
-    this.starting = this.begin(generation).catch(() => {
+    this.starting = this.begin(generation, onboardingClaim).catch(() => {
       if (this.disposed || generation !== this.generation) return this.status()
       this.failureReason = this.state === 'discovering' ? 'OAuth metadata discovery or validation failed; authorization stopped.' : 'OAuth callback setup or client registration failed; retry the connection.'
       this.stopAttempt(); this.state = 'authorization-failed'
@@ -86,12 +117,14 @@ export class BrowserOAuth {
     }).finally(() => { this.starting = undefined })
     return this.starting
   }
-  async begin(generation) {
+  async begin(generation, onboardingClaim) {
+    await this.checkOnboarding(onboardingClaim, generation)
     this.state = 'discovering'
     await this.discover()
     if (this.disposed || generation !== this.generation) throw new Error('Disposed')
+    await this.checkOnboarding(onboardingClaim, generation)
     const state = nonce(), verifier = nonce()
-    const attempt = { state, verifier, generation, processing: false }
+    const attempt = { state, verifier, generation, onboardingClaim, processing: false }
     const server = createServer((req, res) => { void this.callback(attempt, req, res).catch(() => { if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('Authorization callback failed. Return to DeepSeek and retry.') }) })
     attempt.server = server; this.attempt = attempt
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
@@ -114,6 +147,7 @@ export class BrowserOAuth {
     attempt.timer = setTimeout(() => { if (this.attempt === attempt) { this.stopAttempt(); this.state = 'authorization-expired' } }, this.lifetimeMs)
     attempt.timer.unref?.()
     if (this.disposed) throw new Error('Disposed')
+    await this.checkOnboarding(onboardingClaim, generation)
     this.state = 'waiting-browser'
     try { this.browserOpened = await this.open(attempt.url) } catch { this.browserOpened = false }
     return this.status()
@@ -135,7 +169,7 @@ export class BrowserOAuth {
       const tokens = await this.exchange({ grant_type: 'authorization_code', code, client_id: attempt.clientId,
         redirect_uri: attempt.redirect, code_verifier: attempt.verifier, resource: RESOURCE })
       if (this.disposed || this.attempt !== attempt) throw new Error('Authorization expired')
-      await this.save(tokens, attempt.clientId, undefined, attempt.generation)
+      await this.save(tokens, attempt.clientId, undefined, attempt.generation, attempt.onboardingClaim)
       if (this.attempt !== attempt) throw new Error('Authorization cancelled')
       answer(200, 'moonix 授权已保存。请返回 DeepSeek 验证连接并查看可用功能。 Authorization saved; return to DeepSeek to verify the connection.')
       this.stopAttempt()
@@ -162,12 +196,15 @@ export class BrowserOAuth {
       const error = new Error('Authorization cancelled'); error.cancelled = true; throw error
     }
   }
-  save(tokens, clientId, previous, generation = this.generation) {
+  save(tokens, clientId, previous, generation = this.generation, onboardingClaim) {
     return this.enqueue(async () => {
       this.checkGeneration(generation)
       const grant = this.makeGrant(tokens, clientId, previous)
-      await this.ctx.credentials.modifyRecord(KEY, async () => {
+      await this.ctx.credentials.modifyRecord(KEY, async current => {
         this.checkGeneration(generation)
+        if (onboardingClaim && !ownsClaim(current, onboardingClaim)) {
+          const error = new Error('Onboarding superseded'); error.cancelled = true; throw error
+        }
         return { kind: 'grant', payload: grant }
       })
       this.checkGeneration(generation)
@@ -245,11 +282,12 @@ export class BrowserOAuth {
     if (this.signingOut) return this.signingOut
     ++this.generation
     this.stopAttempt(); clearTimeout(this.refreshTimer)
-    this.grant = undefined; this.state = 'disconnected'; this.failureReason = undefined
+    this.grant = undefined; this.signedOut = true; this.state = 'disconnected'; this.failureReason = undefined
     this.signingOut = this.enqueue(async () => {
-      // deleteRecord is the host's deletion API; undefined from modifyRecord means no change.
+      // Atomically erase all grant secrets and keep a durable signout tombstone.
+      // Deleting first would let a concurrent startup mistake signout for first use.
       if (this.starting) await this.starting
-      await this.ctx.credentials.deleteRecord(KEY)
+      await this.ctx.credentials.modifyRecord(KEY, async () => marker('signed-out'))
       await this.ctx.credentials.unset(REF)
       if (typeof this.ctx.mcpManager.restart === 'function') {
         try { await this.ctx.mcpManager.restart('moonix') } catch { /* Missing credentials are expected. */ }
@@ -267,11 +305,13 @@ export class BrowserOAuth {
     return this.start()
   }
   status() {
+    if (this.disposed) return { state: 'disposed', authentication: 'OAuth', verified: false }
     const status = this.ctx.mcpManager.list().find(s => s.name === 'moonix')?.status
     const verified = this.grant && this.state === 'authorized-unverified' && status?.state === 'connected' && status.toolCount > 0 && status.connectedAt >= this.activatedAt
     const connectionIssue = this.grant && this.state === 'authorized-unverified' && !verified
       ? classifyConnection(status) : undefined
     return { state: verified ? 'connected' : connectionIssue?.state || this.state, authentication: 'OAuth', verified: !!verified,
+      ...(this.signedOut ? { signedOut: true } : {}),
       ...(connectionIssue ? { failureReason: connectionIssue.message } : {}),
       ...(this.failureReason && this.state === 'authorization-failed' ? { failureReason: this.failureReason } : {}),
       ...(this.attempt?.url ? { authorizationUrl: this.attempt.url, browserOpened: !!this.browserOpened,

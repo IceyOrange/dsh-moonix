@@ -1,0 +1,485 @@
+{
+  "finding": "No durable per-plugin first-install hook; transient manager progress/change/operation events and loader activation cannot identify first installation reliably. Use an at-most-once record claim at first load.",
+  "versions": [
+    {
+      "version": "0.2.2-rc.2",
+      "commit": "ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "a2cdc5e01a01115143cb903f78e21e0d42497ce6",
+          "evidence": [
+            {
+              "line": 741,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 975,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1014,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1135,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1229,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1235,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1245,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1397,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.2-rc.3",
+      "commit": "38a6a5c965aa99ab525161efb7cc5cf1fe62fced",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "a2cdc5e01a01115143cb903f78e21e0d42497ce6",
+          "evidence": [
+            {
+              "line": 741,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 975,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1014,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1135,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1229,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1235,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1245,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1397,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.2-rc.4",
+      "commit": "3f321d32bfe382212a8ed8785c1d47a5a300aa23",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "a2cdc5e01a01115143cb903f78e21e0d42497ce6",
+          "evidence": [
+            {
+              "line": 741,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 975,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1014,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1135,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1229,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1235,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1245,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1397,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.2-rc.5",
+      "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "a2cdc5e01a01115143cb903f78e21e0d42497ce6",
+          "evidence": [
+            {
+              "line": 741,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 975,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1014,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1135,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1229,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1235,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1245,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1397,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.3-alpha.1",
+      "commit": "d98f5d68519215da48f3002da2cb9c9d2068d81d",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "14779aeefda6723003fad831f7629cd7cd149ad3",
+          "evidence": [
+            {
+              "line": 749,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 983,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1022,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1143,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1237,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1243,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1253,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1407,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.3-alpha.2",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "14779aeefda6723003fad831f7629cd7cd149ad3",
+          "evidence": [
+            {
+              "line": 749,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 983,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1022,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1143,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1237,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1243,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1253,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1407,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "7181461421594090b4343132460d99162aed2d80",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.3-alpha.3",
+      "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "c5f7d1319a6900576d0282fd407777c5533fc0db",
+          "evidence": [
+            {
+              "line": 766,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 1021,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1060,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1181,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1275,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1281,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1291,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1445,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "83348ef27430d2cdf33eb6b1763eaa89bf59ca8c",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "0.2.3-alpha.4",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "files": {
+        "packages/boot/plugin-manager/src/index.ts": {
+          "blob": "8da83500da97c1cda85d5fd2435744e96edc89d7",
+          "evidence": [
+            {
+              "line": 797,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })"
+            },
+            {
+              "line": 1052,
+              "text": "if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })"
+            },
+            {
+              "line": 1091,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1212,
+              "text": "this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })"
+            },
+            {
+              "line": 1305,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })"
+            },
+            {
+              "line": 1311,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', {"
+            },
+            {
+              "line": 1321,
+              "text": "this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream: 'stderr', text: messageOf(error), exitCode: null })"
+            },
+            {
+              "line": 1476,
+              "text": "this.ownerContext.emit('plugin-manager/changed', { reason })"
+            }
+          ]
+        },
+        "packages/boot/plugin-manager/src/types.ts": {
+          "blob": "83348ef27430d2cdf33eb6b1763eaa89bf59ca8c",
+          "evidence": []
+        },
+        "packages/credentials/credentials-local/src/index.ts": {
+          "blob": "c767adea73ca15db08b6e57d6bf0d673d2e86f57",
+          "evidence": [
+            {
+              "line": 702,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            },
+            {
+              "line": 828,
+              "text": "return withFileLock(this.spec.filename, async () => {"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

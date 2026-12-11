@@ -1,6 +1,6 @@
 {
   "name": "@moonix/dsh-moonix",
-  "version": "0.1.0-alpha.4",
+  "version": "0.1.0-alpha.5",
   "description": "Connect moonix to sync recordings, transcripts and summaries from the moonix App, view personal to-dos, and quickly revisit meeting highlights and key information.",
   "type": "module",
   "main": "index.js",

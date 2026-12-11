@@ -139,3 +139,26 @@ test('default plugin finishes loading while credential restoration remains pendi
   assert.equal(typeof finish, 'function')
   finish()
 })
+
+test('real default onboarding does not block plugin loading on OAuth discovery', async t => {
+  const { apply } = await import('./index.js')
+  const { BrowserOAuth } = await import('./browser-oauth.js')
+  let release, entered, owner, cleanup, record
+  const started = new Promise(resolve => { entered = resolve })
+  const waiting = new Promise(resolve => { release = resolve })
+  t.mock.method(BrowserOAuth.prototype, 'discover', async function () { owner = this; entered(); await waiting })
+  const h = harness()
+  h.ctx.effect = fn => { cleanup = fn() }
+  h.ctx.tools = { register() {} }
+  h.ctx.mcpManager.list = () => []
+  h.ctx.credentials = { modifyRecord: async (_key, mutate) => { const next = await mutate(record); if (next !== undefined) record = next; return record } }
+  try {
+    await apply(h.ctx)
+    await started
+    assert.equal(owner.state, 'discovering')
+    assert.equal(record.payload.onboarding.state, 'attempted')
+    cleanup()
+    release()
+    assert.equal((await owner.initialize()).state, 'disposed')
+  } finally { cleanup?.(); release() }
+})
